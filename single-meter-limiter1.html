@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Horizontal LED Horizon Meter</title>
+  <style>
+    :root {
+      --bg: #0b0d10;
+      --panel: #151a20;
+      --text: #e8edf2;
+      --muted: #95a3b3;
+      --border: rgba(255,255,255,0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+
+    .app {
+      width: min(1100px, 100%);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 20px;
+      box-shadow: 0 18px 50px rgba(0,0,0,0.35);
+    }
+
+    h1 {
+      margin: 0 0 14px;
+      font-size: 22px;
+      font-weight: 700;
+    }
+
+    .controls {
+      display: grid;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .row {
+      display: grid;
+      gap: 8px;
+    }
+
+    label {
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    input[type="file"],
+    input[type="range"],
+    input[type="color"] {
+      width: 100%;
+    }
+
+    .range-wrap {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .range-value {
+      min-width: 64px;
+      text-align: right;
+      font-size: 14px;
+      color: #fff;
+    }
+
+    .meter-area {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+      align-items: start;
+      width: 100%;
+    }
+
+    .canvas-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+      width: 100%;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 420px;
+      background: #05070a;
+      border: 1px solid rgba(255,255,255,0.07);
+      image-rendering: crisp-edges;
+    }
+
+    .meter-percent {
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: 0.04em;
+      min-height: 24px;
+      text-align: center;
+      color: #ffffff;
+    }
+
+    .legend {
+      display: grid;
+      gap: 8px;
+      margin-top: 4px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      padding: 6px 8px;
+      border: 1px solid rgba(255,255,255,0.06);
+      background: rgba(255,255,255,0.02);
+      user-select: none;
+    }
+
+    .legend-item:hover {
+      background: rgba(255,255,255,0.05);
+    }
+
+    .legend-item small {
+      color: #cfd7df;
+      opacity: 0.85;
+      margin-left: auto;
+    }
+
+    .swatch {
+      width: 18px;
+      height: 18px;
+      border: 1px solid rgba(255,255,255,0.18);
+      flex: 0 0 18px;
+    }
+
+    .info {
+      display: grid;
+      gap: 10px;
+      align-content: start;
+      width: 100%;
+    }
+
+    .status {
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--muted);
+    }
+
+    .now-playing {
+      font-size: 16px;
+      font-weight: 700;
+      color: #fff;
+      word-break: break-word;
+    }
+
+    .buttons {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+
+    button {
+      appearance: none;
+      border: 0;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      background: #253140;
+      color: #fff;
+    }
+
+    button:hover {
+      filter: brightness(1.08);
+    }
+
+    .secondary {
+      background: #1d232b;
+    }
+
+    dialog {
+      border: 1px solid rgba(255,255,255,0.1);
+      background: #151a20;
+      color: #fff;
+      padding: 18px;
+      width: min(440px, calc(100vw - 32px));
+    }
+
+    dialog::backdrop {
+      background: rgba(0,0,0,0.55);
+    }
+
+    .dialog-grid {
+      display: grid;
+      gap: 14px;
+    }
+
+    .dialog-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .preview {
+      height: 52px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: repeating-linear-gradient(
+        45deg,
+        rgba(255,255,255,0.04) 0 10px,
+        rgba(255,255,255,0.02) 10px 20px
+      );
+      position: relative;
+      overflow: hidden;
+    }
+
+    .preview-fill {
+      position: absolute;
+      inset: 0;
+    }
+
+    .dialog-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      color: #c7d0d9;
+    }
+
+    @media (max-width: 700px) {
+      canvas {
+        height: 300px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>Horizontal LED Horizon Meter</h1>
+
+    <div class="controls">
+      <div class="row">
+        <label for="mediaFiles">Select audio and/or video files</label>
+        <input id="mediaFiles" type="file" accept="audio/*,video/*" multiple />
+      </div>
+
+      <div class="row">
+        <label for="sensitivity">Sensitivity</label>
+        <div class="range-wrap">
+          <input id="sensitivity" type="range" min="0.5" max="4" step="0.05" value="1.6" />
+          <div class="range-value"><span id="sensitivityValue">1.60</span>x</div>
+        </div>
+      </div>
+
+      <div class="row">
+        <label for="variance">Variance</label>
+        <div class="range-wrap">
+          <input id="variance" type="range" min="0" max="100" step="1" value="22" />
+          <div class="range-value"><span id="varianceValue">22</span></div>
+        </div>
+      </div>
+
+      <div class="row">
+        <label for="peakHold">Peak Hold</label>
+        <div class="range-wrap">
+          <input id="peakHold" type="range" min="0" max="200" step="1" value="45" />
+          <div class="range-value"><span id="peakHoldValue">45</span></div>
+        </div>
+      </div>
+
+      <div class="row">
+        <label for="cols">Columns</label>
+        <div class="range-wrap">
+          <input id="cols" type="range" min="20" max="180" step="1" value="84" />
+          <div class="range-value"><span id="colsValue">84</span></div>
+        </div>
+      </div>
+
+      <div class="row">
+        <label for="rows">Rows</label>
+        <div class="range-wrap">
+          <input id="rows" type="range" min="8" max="60" step="1" value="28" />
+          <div class="range-value"><span id="rowsValue">28</span></div>
+        </div>
+      </div>
+
+      <div class="row">
+        <label for="gap">Gap</label>
+        <div class="range-wrap">
+          <input id="gap" type="range" min="0" max="10" step="1" value="2" />
+          <div class="range-value"><span id="gapValue">2</span>px</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="meter-area">
+      <div class="canvas-wrap">
+        <canvas id="meter"></canvas>
+        <div class="meter-percent" id="meterPercent">0%</div>
+
+        <div class="legend" id="legend">
+          <div class="legend-item" data-color-key="idleColor">
+            <span class="swatch" id="swatch-idleColor"></span>
+            <span>Idle LEDs</span>
+            <small>click to edit</small>
+          </div>
+          <div class="legend-item" data-color-key="outerColor">
+            <span class="swatch" id="swatch-outerColor"></span>
+            <span>Outer color</span>
+            <small>click to edit</small>
+          </div>
+          <div class="legend-item" data-color-key="innerColor">
+            <span class="swatch" id="swatch-innerColor"></span>
+            <span>Inner color</span>
+            <small>click to edit</small>
+          </div>
+          <div class="legend-item" data-color-key="centerColor">
+            <span class="swatch" id="swatch-centerColor"></span>
+            <span>Center color</span>
+            <small>click to edit</small>
+          </div>
+          <div class="legend-item" data-color-key="peakColor">
+            <span class="swatch" id="swatch-peakColor"></span>
+            <span>Peak hold</span>
+            <small>click to edit</small>
+          </div>
+          <div class="legend-item" data-color-key="displayPercentIdleColor">
+            <span class="swatch" id="swatch-displayPercentIdleColor"></span>
+            <span>Percent idle color</span>
+            <small>click to edit</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="info">
+        <div class="now-playing" id="nowPlaying">No file loaded</div>
+        <div class="status" id="statusText">
+          Choose one or more audio/video files. Press play to start the playlist.
+        </div>
+
+        <div class="buttons">
+          <button id="playBtn" type="button">Play</button>
+          <button id="pauseBtn" type="button" class="secondary">Pause</button>
+          <button id="nextBtn" type="button" class="secondary">Next</button>
+        </div>
+      </div>
+    </div>
+
+    <video id="player" playsinline style="display:none"></video>
+  </div>
+
+  <dialog id="colorDialog">
+    <form method="dialog" class="dialog-grid" id="colorForm">
+      <h2 class="dialog-title" id="dialogTitle">Edit color</h2>
+
+      <div class="row">
+        <label for="dialogColor">Color</label>
+        <input id="dialogColor" type="color" />
+      </div>
+
+      <div class="row">
+        <label for="dialogAlpha">Alpha</label>
+        <div class="range-wrap">
+          <input id="dialogAlpha" type="range" min="0" max="100" step="1" />
+          <div class="range-value"><span id="dialogAlphaValue">100</span>%</div>
+        </div>
+      </div>
+
+      <div class="preview">
+        <div class="preview-fill" id="dialogPreview"></div>
+      </div>
+
+      <div class="mono" id="dialogColorString"></div>
+
+      <div class="dialog-actions">
+        <button type="button" class="secondary" id="dialogCancel">Cancel</button>
+        <button type="submit" id="dialogApply">Apply</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    const fileInput = document.getElementById("mediaFiles");
+    const sensitivityInput = document.getElementById("sensitivity");
+    const sensitivityValue = document.getElementById("sensitivityValue");
+    const varianceInput = document.getElementById("variance");
+    const varianceValue = document.getElementById("varianceValue");
+    const peakHoldInput = document.getElementById("peakHold");
+    const peakHoldValue = document.getElementById("peakHoldValue");
+    const colsInput = document.getElementById("cols");
+    const colsValue = document.getElementById("colsValue");
+    const rowsInput = document.getElementById("rows");
+    const rowsValue = document.getElementById("rowsValue");
+    const gapInput = document.getElementById("gap");
+    const gapValue = document.getElementById("gapValue");
+    const meterPercent = document.getElementById("meterPercent");
+    const nowPlaying = document.getElementById("nowPlaying");
+    const statusText = document.getElementById("statusText");
+    const playBtn = document.getElementById("playBtn");
+    const pauseBtn = document.getElementById("pauseBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const player = document.getElementById("player");
+    const canvas = document.getElementById("meter");
+    const ctx = canvas.getContext("2d");
+
+    const colorDialog = document.getElementById("colorDialog");
+    const colorForm = document.getElementById("colorForm");
+    const dialogTitle = document.getElementById("dialogTitle");
+    const dialogColor = document.getElementById("dialogColor");
+    const dialogAlpha = document.getElementById("dialogAlpha");
+    const dialogAlphaValue = document.getElementById("dialogAlphaValue");
+    const dialogPreview = document.getElementById("dialogPreview");
+    const dialogColorString = document.getElementById("dialogColorString");
+    const dialogCancel = document.getElementById("dialogCancel");
+    const legend = document.getElementById("legend");
+
+    let audioContext = null;
+    let analyser = null;
+    let sourceNode = null;
+    let animationId = null;
+    let dataArray = null;
+
+    let playlist = [];
+    let currentIndex = 0;
+    let currentObjectURL = null;
+    let smoothedLevel = 0;
+
+    let columnVariance = [];
+    let sideBias = [];
+    let localShape = [];
+    let peakHeights = [];
+    let peakHoldCounters = [];
+    let peakFallSpeeds = [];
+    let peakStickCounters = [];
+    let peakJumpAmounts = [];
+    let peakVisualOffsets = [];
+    let peakVisualTargets = [];
+    let peakLineAlpha = [];
+
+    let activeColorKey = null;
+
+    const CONFIG = {
+      cols: 84,
+      rows: 28,
+      gap: 2,
+      paddingX: 8,
+      paddingY: 8,
+
+      idleColor: "rgba(15,19,23,0.88)",
+      ledStroke: "rgba(255,255,255,0.03)",
+
+      outerColor: "rgba(93,255,31,1)",
+      innerColor: "rgba(46,255,200,1)",
+      centerColor: "rgba(57,167,255,1)",
+
+      peakColor: "rgba(255,255,255,0.18)",
+      displayPercentIdleColor: "rgba(93,255,31,0.55)",
+
+      varianceSmoothing: 0.09,
+      varianceDrift: 0.12,
+      varianceMaxRows: 7,
+
+      sideBiasMaxRows: 5.5,
+      sideBiasSmoothing: 0.05,
+      sideBiasRetargetChance: 0.025,
+
+      localShapeMaxRows: 2.25,
+      localShapeSmoothing: 0.08,
+      localShapeRetargetChance: 0.08,
+
+      peakDecayMin: 0.05,
+      peakDecayMax: 0.35,
+      peakDecayRetargetChance: 0.04,
+
+      peakStickChance: 0.16,
+      peakStickMinFrames: 2,
+      peakStickMaxFrames: 7,
+
+      peakJumpMin: 0.08,
+      peakJumpMax: 0.75,
+
+      peakJitterMaxRows: 0.7,
+      peakJitterSmoothing: 0.18,
+      peakJitterRetargetChance: 0.08,
+
+      peakFadeRelease: 0.06,
+
+      tipFadeMinAlpha: 0.18,
+      tipFadeMaxAlpha: 1.0,
+
+      topHalfFlickerChance: 0.22,
+      flickerAlphaMin: 0.45,
+      flickerAlphaMax: 1.0
+    };
+
+    const COLOR_LABELS = {
+      idleColor: "Idle LEDs",
+      outerColor: "Outer color",
+      innerColor: "Inner color",
+      centerColor: "Center color",
+      peakColor: "Peak hold",
+      displayPercentIdleColor: "Percent idle color"
+    };
+
+    function randomBetween(min, max) {
+      return min + Math.random() * (max - min);
+    }
+
+    function randomInt(min, max) {
+      return Math.floor(randomBetween(min, max + 1));
+    }
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function newPeakFallSpeed() {
+      return randomBetween(CONFIG.peakDecayMin, CONFIG.peakDecayMax);
+    }
+
+    function newPeakJumpAmount() {
+      return randomBetween(CONFIG.peakJumpMin, CONFIG.peakJumpMax);
+    }
+
+    function newPeakJitterTarget() {
+      return randomBetween(-CONFIG.peakJitterMaxRows, CONFIG.peakJitterMaxRows);
+    }
+
+    function maybeNewStickFrames() {
+      if (Math.random() < CONFIG.peakStickChance) {
+        return randomInt(CONFIG.peakStickMinFrames, CONFIG.peakStickMaxFrames);
+      }
+      return 0;
+    }
+
+    function resizeCanvasToDisplaySize() {
+      const dpr = window.devicePixelRatio || 1;
+      const cssWidth = Math.max(1, Math.round(canvas.clientWidth));
+      const cssHeight = Math.max(1, Math.round(canvas.clientHeight));
+      const needResize =
+        canvas.width !== Math.round(cssWidth * dpr) ||
+        canvas.height !== Math.round(cssHeight * dpr);
+
+      if (needResize) {
+        canvas.width = Math.round(cssWidth * dpr);
+        canvas.height = Math.round(cssHeight * dpr);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.scale(dpr, dpr);
+      }
+    }
+
+    function initColumnState() {
+      columnVariance = Array.from({ length: CONFIG.cols }, () => 0);
+      sideBias = Array.from({ length: CONFIG.cols }, (_, i) => {
+        const sideSign = i < CONFIG.cols / 2 ? -1 : 1;
+        return sideSign * randomBetween(0, CONFIG.sideBiasMaxRows * 0.35);
+      });
+      localShape = Array.from({ length: CONFIG.cols }, () => randomBetween(-1.5, 1.5));
+
+      peakHeights = Array.from({ length: CONFIG.cols }, () => 0);
+      peakHoldCounters = Array.from({ length: CONFIG.cols }, () => 0);
+      peakFallSpeeds = Array.from({ length: CONFIG.cols }, () => newPeakFallSpeed());
+      peakStickCounters = Array.from({ length: CONFIG.cols }, () => 0);
+      peakJumpAmounts = Array.from({ length: CONFIG.cols }, () => newPeakJumpAmount());
+      peakVisualOffsets = Array.from({ length: CONFIG.cols }, () => 0);
+      peakVisualTargets = Array.from({ length: CONFIG.cols }, () => newPeakJitterTarget());
+      peakLineAlpha = Array.from({ length: CONFIG.cols }, () => 0);
+    }
+
+    function applyGridSettingsFromUI() {
+      CONFIG.cols = Number(colsInput.value);
+      CONFIG.rows = Number(rowsInput.value);
+      CONFIG.gap = Number(gapInput.value);
+
+      colsValue.textContent = CONFIG.cols;
+      rowsValue.textContent = CONFIG.rows;
+      gapValue.textContent = CONFIG.gap;
+
+      initColumnState();
+      drawMeter(smoothedLevel);
+    }
+
+    function hexToRgb(hex) {
+      const clean = hex.replace("#", "");
+      const full = clean.length === 3
+        ? clean.split("").map(ch => ch + ch).join("")
+        : clean;
+
+      const num = parseInt(full, 16);
+      return {
+        r: (num >> 16) & 255,
+        g: (num >> 8) & 255,
+        b: num & 255
+      };
+    }
+
+    function rgbaString(r, g, b, a) {
+      return `rgba(${r},${g},${b},${a})`;
+    }
+
+    function parseColor(input) {
+      if (!input) return { r: 255, g: 255, b: 255, a: 1 };
+
+      if (input.startsWith("#")) {
+        const { r, g, b } = hexToRgb(input);
+        return { r, g, b, a: 1 };
+      }
+
+      const rgbaMatch = input.match(/rgba?\(([^)]+)\)/i);
+      if (rgbaMatch) {
+        const parts = rgbaMatch[1].split(",").map(v => v.trim());
+        return {
+          r: Number(parts[0]) || 0,
+          g: Number(parts[1]) || 0,
+          b: Number(parts[2]) || 0,
+          a: parts.length > 3 ? Number(parts[3]) : 1
+        };
+      }
+
+      return { r: 255, g: 255, b: 255, a: 1 };
+    }
+
+    function rgbToHex(r, g, b) {
+      const toHex = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0");
+      return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+    }
+
+    function withAlpha(color, alpha) {
+      const parsed = parseColor(color);
+      return rgbaString(parsed.r, parsed.g, parsed.b, alpha);
+    }
+
+    function multiplyAlpha(color, multiplier) {
+      const parsed = parseColor(color);
+      return rgbaString(parsed.r, parsed.g, parsed.b, clamp(parsed.a * multiplier, 0, 1));
+    }
+
+    function getDisplayColorForLevel(level) {
+      if (level > 0.66) return CONFIG.centerColor;
+      if (level > 0.33) return CONFIG.innerColor;
+      if (level > 0.01) return CONFIG.outerColor;
+      return CONFIG.displayPercentIdleColor;
+    }
+
+    function getColumnColor(colIndex, totalCols) {
+      const normalized = totalCols <= 1 ? 0.5 : colIndex / (totalCols - 1);
+      const distanceFromCenter = Math.abs(normalized - 0.5) / 0.5;
+
+      if (distanceFromCenter < 0.18) return CONFIG.centerColor;
+      if (distanceFromCenter < 0.42) return CONFIG.innerColor;
+      return CONFIG.outerColor;
+    }
+
+    function getCanvasSize() {
+      return {
+        width: canvas.clientWidth,
+        height: canvas.clientHeight
+      };
+    }
+
+    function getLedRects() {
+      const { width, height } = getCanvasSize();
+      const innerW = width - CONFIG.paddingX * 2;
+      const innerH = height - CONFIG.paddingY * 2;
+
+      const ledW = (innerW - CONFIG.gap * (CONFIG.cols - 1)) / CONFIG.cols;
+      const ledH = (innerH - CONFIG.gap * (CONFIG.rows - 1)) / CONFIG.rows;
+
+      return { width, height, ledW, ledH };
+    }
+
+    function updateVariance() {
+      const varianceAmount = Number(varianceInput.value) / 100;
+      const maxRows = CONFIG.varianceMaxRows * varianceAmount;
+
+      if (columnVariance.length !== CONFIG.cols) {
+        initColumnState();
+      }
+
+      for (let i = 0; i < columnVariance.length; i++) {
+        const driftTarget = (Math.random() * 2 - 1) * maxRows;
+        columnVariance[i] += (driftTarget - columnVariance[i]) * CONFIG.varianceSmoothing;
+        columnVariance[i] += (Math.random() * 2 - 1) * CONFIG.varianceDrift * varianceAmount;
+        columnVariance[i] = clamp(columnVariance[i], -maxRows, maxRows);
+      }
+    }
+
+    function updateSideIndependence() {
+      const varianceAmount = Number(varianceInput.value) / 100;
+      const maxSide = CONFIG.sideBiasMaxRows * varianceAmount;
+      const maxLocal = CONFIG.localShapeMaxRows * varianceAmount;
+
+      for (let i = 0; i < CONFIG.cols; i++) {
+        const sideSign = i < CONFIG.cols / 2 ? -1 : 1;
+
+        if (Math.random() < CONFIG.sideBiasRetargetChance) {
+          const target = sideSign * randomBetween(0, maxSide);
+          sideBias[i] += (target - sideBias[i]) * 0.5;
+        } else {
+          const target = sideSign * randomBetween(0, maxSide);
+          sideBias[i] += (target - sideBias[i]) * CONFIG.sideBiasSmoothing;
+        }
+
+        if (Math.random() < CONFIG.localShapeRetargetChance) {
+          localShape[i] += randomBetween(-maxLocal, maxLocal) * 0.65;
+        } else {
+          localShape[i] += randomBetween(-1, 1) * CONFIG.localShapeSmoothing * varianceAmount;
+        }
+
+        sideBias[i] = clamp(sideBias[i], -maxSide, maxSide);
+        localShape[i] = clamp(localShape[i], -maxLocal, maxLocal);
+      }
+    }
+
+    function updatePeakVisualOffsets() {
+      for (let i = 0; i < peakVisualOffsets.length; i++) {
+        if (Math.random() < CONFIG.peakJitterRetargetChance) {
+          peakVisualTargets[i] = newPeakJitterTarget();
+        }
+        peakVisualOffsets[i] +=
+          (peakVisualTargets[i] - peakVisualOffsets[i]) * CONFIG.peakJitterSmoothing;
+      }
+    }
+
+    function updatePeakHold(currentHeight, peakRef, index) {
+      const holdFrames = Number(peakHoldInput.value);
+
+      if (currentHeight >= peakRef) {
+        peakRef = currentHeight;
+        peakHoldCounters[index] = holdFrames;
+        peakFallSpeeds[index] = newPeakFallSpeed();
+        peakStickCounters[index] = 0;
+        peakJumpAmounts[index] = newPeakJumpAmount();
+        peakVisualTargets[index] = newPeakJitterTarget();
+        peakLineAlpha[index] = 1;
+        return peakRef;
+      }
+
+      if (peakHoldCounters[index] > 0) {
+        peakHoldCounters[index]--;
+        peakLineAlpha[index] = 1;
+        return peakRef;
+      }
+
+      peakLineAlpha[index] = Math.max(0, peakLineAlpha[index] - CONFIG.peakFadeRelease);
+
+      if (peakStickCounters[index] > 0) {
+        peakStickCounters[index]--;
+        return peakRef;
+      }
+
+      if (Math.random() < CONFIG.peakDecayRetargetChance) {
+        peakFallSpeeds[index] = newPeakFallSpeed();
+        peakJumpAmounts[index] = newPeakJumpAmount();
+      }
+
+      const newStick = maybeNewStickFrames();
+      if (newStick > 0) {
+        peakStickCounters[index] = newStick;
+        return peakRef;
+      }
+
+      const dropAmount = Math.max(peakFallSpeeds[index], peakJumpAmounts[index]);
+      peakRef = Math.max(0, peakRef - dropAmount);
+      peakJumpAmounts[index] = newPeakJumpAmount();
+      return peakRef;
+    }
+
+    function getLevel() {
+      if (!analyser || !dataArray) return 0;
+
+      analyser.getByteTimeDomainData(dataArray);
+
+      let sumSquares = 0;
+      for (let i = 0; i < dataArray.length; i++) {
+        const normalized = (dataArray[i] - 128) / 128;
+        sumSquares += normalized * normalized;
+      }
+
+      const rms = Math.sqrt(sumSquares / dataArray.length);
+      const sensitivity = Number(sensitivityInput.value);
+      return Math.min(1, rms * sensitivity * 3.2);
+    }
+
+    function drawMeter(level) {
+      resizeCanvasToDisplaySize();
+
+      const { width, height, ledW, ledH } = getLedRects();
+      const halfRows = CONFIG.rows / 2;
+      const centerTopIndex = Math.floor((CONFIG.rows - 1) / 2);
+      const centerBottomIndex = Math.ceil((CONFIG.rows - 1) / 2);
+
+      ctx.clearRect(0, 0, width, height);
+      ctx.fillStyle = "#06080b";
+      ctx.fillRect(0, 0, width, height);
+
+      for (let col = 0; col < CONFIG.cols; col++) {
+        const x = CONFIG.paddingX + col * (ledW + CONFIG.gap);
+        const baseHeight = level * halfRows;
+
+        const variedHeight = clamp(
+          baseHeight + (columnVariance[col] || 0) + (sideBias[col] || 0) + (localShape[col] || 0),
+          0,
+          halfRows
+        );
+
+        peakHeights[col] = updatePeakHold(variedHeight, peakHeights[col] || 0, col);
+
+        const litHalfRows = Math.round(variedHeight);
+        const peakHalfRow = clamp(
+          Math.ceil((peakHeights[col] || 0) + (peakVisualOffsets[col] || 0)) - 1,
+          0,
+          halfRows - 1
+        );
+
+        const colColor = getColumnColor(col, CONFIG.cols);
+
+        for (let row = 0; row < CONFIG.rows; row++) {
+          const y = CONFIG.paddingY + row * (ledH + CONFIG.gap);
+          const isUpper = row <= centerTopIndex;
+          const distanceFromCenter = isUpper
+            ? centerTopIndex - row
+            : row - centerBottomIndex;
+
+          let fill = CONFIG.idleColor;
+
+          if (distanceFromCenter < litHalfRows) {
+            const normalizedDistance = litHalfRows <= 1
+              ? 0
+              : distanceFromCenter / Math.max(1, litHalfRows - 1);
+
+            let alpha = lerp(CONFIG.tipFadeMaxAlpha, CONFIG.tipFadeMinAlpha, normalizedDistance);
+
+            if (normalizedDistance > 0.45 && Math.random() < CONFIG.topHalfFlickerChance) {
+              alpha *= randomBetween(CONFIG.flickerAlphaMin, CONFIG.flickerAlphaMax);
+            }
+
+            alpha = clamp(alpha, CONFIG.tipFadeMinAlpha, 1);
+            fill = withAlpha(colColor, alpha);
+          }
+
+          ctx.fillStyle = fill;
+          ctx.fillRect(x, y, ledW, ledH);
+
+          const isPeakUpper = row === (centerTopIndex - peakHalfRow);
+          const isPeakLower = row === (centerBottomIndex + peakHalfRow);
+
+          if ((isPeakUpper || isPeakLower) && level > 0 && peakLineAlpha[col] > 0) {
+            ctx.fillStyle = multiplyAlpha(CONFIG.peakColor, peakLineAlpha[col]);
+            ctx.fillRect(x, Math.round(y + ledH / 2), ledW, 3);
+          }
+
+          ctx.strokeStyle = CONFIG.ledStroke;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x + 0.5, y + 0.5, Math.max(0, ledW - 1), Math.max(0, ledH - 1));
+        }
+      }
+
+      const horizonY = CONFIG.paddingY + (height - CONFIG.paddingY * 2) / 2;
+      ctx.strokeStyle = "rgba(255,255,255,0.035)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(CONFIG.paddingX, horizonY);
+      ctx.lineTo(width - CONFIG.paddingX, horizonY);
+      ctx.stroke();
+    }
+
+    async function initAudio() {
+      if (audioContext) return;
+
+      audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      analyser = audioContext.createAnalyser();
+      analyser.fftSize = 2048;
+      analyser.smoothingTimeConstant = 0.82;
+      dataArray = new Uint8Array(analyser.fftSize);
+
+      sourceNode = audioContext.createMediaElementSource(player);
+      sourceNode.connect(analyser);
+      analyser.connect(audioContext.destination);
+    }
+
+    function setSourceFromPlaylist(autoPlay = false) {
+      if (!playlist.length) return;
+
+      const file = playlist[currentIndex];
+      if (!file) return;
+
+      if (currentObjectURL) {
+        URL.revokeObjectURL(currentObjectURL);
+      }
+
+      currentObjectURL = URL.createObjectURL(file);
+      player.src = currentObjectURL;
+      player.load();
+
+      nowPlaying.textContent = file.name;
+      statusText.textContent = autoPlay ? "Loading next file..." : "Ready to play";
+
+      player.style.display = "none";
+      player.muted = false;
+      player.controls = false;
+      player.loop = false;
+
+      if (autoPlay) {
+        player.play().catch(err => {
+          statusText.textContent = "Could not autoplay next file.";
+          console.error(err);
+        });
+      }
+    }
+
+    function goToNextFile(autoPlay = true) {
+      if (!playlist.length) return;
+      currentIndex++;
+      if (currentIndex >= playlist.length) currentIndex = 0;
+      setSourceFromPlaylist(autoPlay);
+    }
+
+    function animate() {
+      const rawLevel = player.paused ? 0 : getLevel();
+
+      const attack = 0.35;
+      const release = 0.08;
+      smoothedLevel += (rawLevel - smoothedLevel) * (rawLevel > smoothedLevel ? attack : release);
+
+      updateVariance();
+      updateSideIndependence();
+      updatePeakVisualOffsets();
+      drawMeter(smoothedLevel);
+
+      meterPercent.textContent = `${Math.round(smoothedLevel * 100)}%`;
+      meterPercent.style.color = getDisplayColorForLevel(smoothedLevel);
+
+      animationId = requestAnimationFrame(animate);
+    }
+
+    function startDrawing() {
+      if (animationId) return;
+      animate();
+    }
+
+    function refreshColorSwatches() {
+      Object.keys(COLOR_LABELS).forEach((key) => {
+        const swatch = document.getElementById(`swatch-${key}`);
+        if (swatch) swatch.style.background = CONFIG[key];
+      });
+    }
+
+    function openColorDialog(key) {
+      activeColorKey = key;
+      const parsed = parseColor(CONFIG[key]);
+      dialogTitle.textContent = `Edit ${COLOR_LABELS[key]}`;
+      dialogColor.value = rgbToHex(parsed.r, parsed.g, parsed.b);
+      dialogAlpha.value = Math.round(parsed.a * 100);
+      dialogAlphaValue.textContent = dialogAlpha.value;
+      updateDialogPreview();
+      colorDialog.showModal();
+    }
+
+    function updateDialogPreview() {
+      const parsed = parseColor(dialogColor.value);
+      const alpha = Number(dialogAlpha.value) / 100;
+      const color = rgbaString(parsed.r, parsed.g, parsed.b, alpha);
+      dialogPreview.style.background = color;
+      dialogColorString.textContent = color;
+      dialogAlphaValue.textContent = dialogAlpha.value;
+    }
+
+    function applyDialogColor() {
+      if (!activeColorKey) return;
+      const parsed = parseColor(dialogColor.value);
+      const alpha = Number(dialogAlpha.value) / 100;
+      CONFIG[activeColorKey] = rgbaString(parsed.r, parsed.g, parsed.b, alpha);
+      refreshColorSwatches();
+      drawMeter(smoothedLevel);
+      meterPercent.style.color = getDisplayColorForLevel(smoothedLevel);
+    }
+
+    sensitivityValue.textContent = Number(sensitivityInput.value).toFixed(2);
+    varianceValue.textContent = varianceInput.value;
+    peakHoldValue.textContent = peakHoldInput.value;
+
+    sensitivityInput.addEventListener("input", () => {
+      sensitivityValue.textContent = Number(sensitivityInput.value).toFixed(2);
+    });
+
+    varianceInput.addEventListener("input", () => {
+      varianceValue.textContent = varianceInput.value;
+    });
+
+    peakHoldInput.addEventListener("input", () => {
+      peakHoldValue.textContent = peakHoldInput.value;
+    });
+
+    colsInput.addEventListener("input", applyGridSettingsFromUI);
+    rowsInput.addEventListener("input", applyGridSettingsFromUI);
+    gapInput.addEventListener("input", applyGridSettingsFromUI);
+
+    window.addEventListener("resize", () => {
+      resizeCanvasToDisplaySize();
+      drawMeter(smoothedLevel);
+    });
+
+    fileInput.addEventListener("change", () => {
+      playlist = Array.from(fileInput.files || []);
+      currentIndex = 0;
+
+      if (playlist.length) {
+        statusText.textContent = `${playlist.length} file${playlist.length === 1 ? "" : "s"} loaded.`;
+        setSourceFromPlaylist(false);
+      } else {
+        nowPlaying.textContent = "No file loaded";
+        statusText.textContent = "Choose one or more audio/video files.";
+      }
+    });
+
+    playBtn.addEventListener("click", async () => {
+      if (!playlist.length) {
+        statusText.textContent = "Choose files first.";
+        return;
+      }
+
+      await initAudio();
+
+      if (!player.src) {
+        setSourceFromPlaylist(false);
+      }
+
+      await audioContext.resume();
+
+      try {
+        await player.play();
+      } catch (err) {
+        statusText.textContent = "Playback was blocked. Press play again.";
+        console.error(err);
+      }
+    });
+
+    pauseBtn.addEventListener("click", () => {
+      player.pause();
+    });
+
+    nextBtn.addEventListener("click", () => {
+      if (!playlist.length) return;
+      goToNextFile(true);
+    });
+
+    player.addEventListener("play", () => {
+      statusText.textContent = "Playing";
+      startDrawing();
+    });
+
+    player.addEventListener("pause", () => {
+      statusText.textContent = "Paused";
+    });
+
+    player.addEventListener("ended", () => {
+      goToNextFile(true);
+    });
+
+    legend.addEventListener("click", (e) => {
+      const item = e.target.closest(".legend-item");
+      if (!item) return;
+      openColorDialog(item.dataset.colorKey);
+    });
+
+    dialogColor.addEventListener("input", updateDialogPreview);
+    dialogAlpha.addEventListener("input", updateDialogPreview);
+
+    dialogCancel.addEventListener("click", () => {
+      colorDialog.close();
+    });
+
+    colorForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      applyDialogColor();
+      colorDialog.close();
+    });
+
+    applyGridSettingsFromUI();
+    refreshColorSwatches();
+    updateDialogPreview();
+    resizeCanvasToDisplaySize();
+    drawMeter(0);
+    meterPercent.textContent = "0%";
+    meterPercent.style.color = CONFIG.displayPercentIdleColor;
+  </script>
+</body>
+</html>
